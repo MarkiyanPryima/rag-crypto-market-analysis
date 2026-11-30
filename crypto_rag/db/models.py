@@ -4,7 +4,7 @@ Raw market values are stored as NUMERIC so Binance strings are kept exactly
 (rule 3: raw data is never altered). Analysis code casts to float when reading.
 """
 
-from datetime import date, datetime
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -14,7 +14,6 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Computed,
-    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -172,11 +171,33 @@ class Episode(Base):
     return_7d_after_pct: Mapped[float | None] = mapped_column(Float)
 
 
+class MinuteStat(Base):
+    """One closed hour summarised from 1-minute klines; `ts` is the moment the hour closes."""
+
+    __tablename__ = "minute_stats"
+
+    symbol: Mapped[str] = mapped_column(Text, primary_key=True)
+    ts: Mapped[datetime] = mapped_column(primary_key=True)
+    ret_last_5m: Mapped[float | None] = mapped_column(Float)
+    ret_last_15m: Mapped[float | None] = mapped_column(Float)
+    ret_last_30m: Mapped[float | None] = mapped_column(Float)
+    rv_1m_1h: Mapped[float | None] = mapped_column(Float)
+    volume_share_last_15m: Mapped[float | None] = mapped_column(Float)
+    taker_share_last_15m: Mapped[float | None] = mapped_column(Float)
+    trades_share_last_15m: Mapped[float | None] = mapped_column(Float)
+    n_minutes: Mapped[int] = mapped_column(Integer)
+
+
+FORECAST_KINDS = ("active", "move_moderate", "move_large", "volatility", "range_80")
+
+
 class Feature(Base):
+    """Hourly feature row; `ts` is the moment of the forecast (a whole hour, UTC)."""
+
     __tablename__ = "features"
 
     symbol: Mapped[str] = mapped_column(Text, primary_key=True)
-    date: Mapped[date] = mapped_column(Date, primary_key=True)
+    ts: Mapped[datetime] = mapped_column(primary_key=True)
     features: Mapped[dict[str, Any]]
 
 
@@ -186,21 +207,28 @@ class Target(Base):
     __tablename__ = "targets"
 
     symbol: Mapped[str] = mapped_column(Text, primary_key=True)
-    date: Mapped[date] = mapped_column(Date, primary_key=True)
-    return_7d_pct: Mapped[float | None] = mapped_column(Float)
-    realized_vol_next_day: Mapped[float | None] = mapped_column(Float)
+    ts: Mapped[datetime] = mapped_column(primary_key=True)
+    horizon_h: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # Over (ts, ts + horizon_h]; NULL until that time has passed. realized_vol is measured on
+    # hourly log returns, minute_vol on 1-minute log returns (minute_stats).
+    return_pct: Mapped[float | None] = mapped_column(Float)
+    realized_vol: Mapped[float | None] = mapped_column(Float)
+    minute_vol: Mapped[float | None] = mapped_column(Float)
 
 
 class Forecast(Base):
     __tablename__ = "forecasts"
     __table_args__ = (
-        CheckConstraint(_in("kind", ("buy_signal", "volatility")), name="forecasts_kind_check"),
-        UniqueConstraint("symbol", "date", "kind", "model_version", name="forecasts_unique_key"),
+        CheckConstraint(_in("kind", FORECAST_KINDS), name="forecasts_kind_check"),
+        UniqueConstraint(
+            "symbol", "ts", "horizon_h", "kind", "model_version", name="forecasts_unique_key"
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     symbol: Mapped[str] = mapped_column(Text)
-    date: Mapped[date] = mapped_column(Date)
+    ts: Mapped[datetime] = mapped_column()
+    horizon_h: Mapped[int] = mapped_column(Integer)
     kind: Mapped[str] = mapped_column(Text)
     value: Mapped[float] = mapped_column(Float)
     contributions: Mapped[dict[str, Any]] = mapped_column(server_default="{}")

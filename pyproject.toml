@@ -26,6 +26,7 @@ dependencies = [
     "pydantic==2.14.1",
     "pydantic-settings==2.16.1",
     "scikit-learn==1.9.1",
+    "scipy>=1.14",
     "sqlalchemy==2.1.6",
     "tenacity==9.2.1",
     "tiktoken==0.14.0",

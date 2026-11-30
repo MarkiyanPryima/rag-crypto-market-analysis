@@ -1,12 +1,12 @@
-"""GARCH(1,1) baseline for next-day realised volatility (13.4).
+"""GARCH(1,1) baseline for realised volatility over the next H hours (13.4).
 
 The model is fitted on hourly log returns (in percent) once a month, on the last
-FIT_DAYS days of data available at the month's first 00:00 UTC (a rolling window:
-fitted on the whole history since 2020, the unconditional variance stays at the
-level of 2020–2022 and biases later forecasts upwards). Within the month the parameters stay
-fixed and the conditional variance is filtered forward hour by hour, so the
-forecast made at day D uses returns up to the candle that closed at D 00:00 only.
-Next-day volatility = sqrt(sum of the 24 one-hour-ahead variance forecasts).
+FIT_DAYS days of data available at the month's first hour (a rolling window: fitted
+on the whole history since 2020, the unconditional variance stays at the level of
+2020–2022 and biases later forecasts upwards). Within the month the parameters stay
+fixed and the conditional variance is filtered forward hour by hour, so the forecast
+made at moment t uses returns up to the candle that closed at t only.
+Volatility over H hours = sqrt(sum of the H one-hour-ahead variance forecasts).
 """
 
 import logging
@@ -18,7 +18,6 @@ from arch import arch_model
 
 logger = logging.getLogger(__name__)
 
-HORIZON = 24
 FIT_DAYS = 365
 
 
@@ -32,13 +31,13 @@ def _model(returns: pd.Series):
     return arch_model(returns, mean="Zero", vol="GARCH", p=1, q=1, dist="normal", rescale=False)
 
 
-def garch_daily_vol(close: pd.Series, days: pd.DatetimeIndex) -> pd.Series:
-    """Forecast of next-day realised volatility (fraction, not %) for each day D."""
+def garch_vol(close: pd.Series, moments: pd.DatetimeIndex, horizons: list[int]) -> pd.DataFrame:
+    """Forecast of realised volatility (fraction, not %) over the next H hours, per moment t."""
     r = hourly_returns_pct(close.asfreq("1h"))
-    out = pd.Series(np.nan, index=days, dtype=float)
-    for month in pd.DatetimeIndex(sorted({d.replace(day=1) for d in days})):
-        in_month = days[(days >= month) & (days < month + pd.offsets.MonthBegin(1))]
-        # The candle opening at D-1h is the last one closed at D 00:00.
+    out = pd.DataFrame(np.nan, index=moments, columns=horizons, dtype=float)
+    for month in pd.DatetimeIndex(sorted({t.floor("D").replace(day=1) for t in moments})):
+        in_month = moments[(moments >= month) & (moments < month + pd.offsets.MonthBegin(1))]
+        # The candle opening at t - 1h is the last one closed at t.
         last_known = month - pd.Timedelta(hours=1)
         fit_data = r[(r.index <= last_known) & (r.index > last_known - pd.Timedelta(days=FIT_DAYS))]
         if len(fit_data) < 24 * 90:
@@ -46,18 +45,17 @@ def garch_daily_vol(close: pd.Series, days: pd.DatetimeIndex) -> pd.Series:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             params = _model(fit_data).fit(disp="off").params
-            last_origin = in_month[-1] - pd.Timedelta(hours=1)
-            series = r[r.index <= last_origin]
-            first = series.index.searchsorted(in_month[0] - pd.Timedelta(hours=25))
+            series = r[r.index <= in_month[-1] - pd.Timedelta(hours=1)]
+            first = series.index.searchsorted(in_month[0] - pd.Timedelta(hours=2))
             fc = (
                 _model(series)
                 .fix(params)
-                .forecast(horizon=HORIZON, start=series.index[first], reindex=False)
+                .forecast(horizon=max(horizons), start=series.index[first], reindex=False)
             )
-        daily_var = fc.variance.sum(axis=1)
-        for d in in_month:
-            origin = daily_var.index.asof(d - pd.Timedelta(hours=1))
-            if origin is not pd.NaT and not pd.isna(origin):
-                out[d] = np.sqrt(daily_var[origin]) / 100
+        cum = fc.variance.cumsum(axis=1)
+        origins = cum.index.get_indexer(in_month - pd.Timedelta(hours=1), method="pad")
+        ok = origins >= 0
+        for h in horizons:
+            out.loc[in_month[ok], h] = np.sqrt(cum.iloc[origins[ok], h - 1].to_numpy()) / 100
         logger.debug("GARCH %s: %s", month.date(), dict(params.round(4)))
     return out

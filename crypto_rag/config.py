@@ -52,10 +52,18 @@ class Settings(BaseSettings):
     # --- Data scope ---------------------------------------------------------
     symbols: list[str] = Field(default_factory=lambda: ["BTCUSDT", "ETHUSDT"])
     start_date: datetime = datetime(2020, 1, 1, tzinfo=UTC)
-    # Sources whose articles feed the forecasting news features (see forecasting/features.py).
-    feature_news_sources: list[str] = Field(default_factory=lambda: ["guardian"])
+    # Periods [start, end) with a dense, minute-precise news stream (Hugging Face datasets,
+    # then the CoinDesk RSS). Forecasting models are trained and evaluated only on hours
+    # inside them, so "no articles" means a quiet hour, not a missing source (features.py).
+    news_coverage: list[tuple[datetime, datetime | None]] = Field(
+        default_factory=lambda: [
+            (datetime(2020, 1, 1, tzinfo=UTC), datetime(2025, 2, 1, tzinfo=UTC)),
+            (datetime(2026, 2, 1, tzinfo=UTC), datetime(2026, 5, 1, tzinfo=UTC)),
+            (datetime(2026, 10, 9, tzinfo=UTC), None),
+        ]
+    )
     # Topic/tone labels for Hugging Face dataset articles cost one model call each and are
-    # not needed while news features come from The Guardian only. Off by default.
+    # not needed: forecasting news features are article counts only. Off by default.
     label_hf_articles: bool = False
     embedding_batch_size: int = 256
     # Set in .env only after the author confirms them from `guardian tags` output
@@ -75,10 +83,16 @@ class Settings(BaseSettings):
     max_chunks_per_article: int = 2
 
     # --- Forecasting --------------------------------------------------------
-    buy_threshold_pct: float = 2.0
+    # Forecast horizons in hours; the model runs every hour for each of them.
+    forecast_horizons_h: list[int] = Field(default_factory=lambda: [1, 4, 24])
     commission_pct: float = 0.1
     slippage_pct: float = 0.05
     random_seed: int = 42
+
+    @property
+    def rise_threshold_pct(self) -> float:
+        """A "rise" must cover the round-trip trading cost (buy and sell)."""
+        return 2 * (self.commission_pct + self.slippage_pct)
 
     # --- API ----------------------------------------------------------------
     # Vite dev server and the compose UI container (8090; 8080 is taken on the dev machine).

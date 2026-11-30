@@ -3,12 +3,16 @@
 collector:
     CoinDesk RSS        every 15 min, then processing of new articles
     Binance candles     hourly at :01 (after the candle closes)
+    Binance 1m klines   hourly at :02, as hourly aggregates (minute_stats)
     Binance funding     every 8 h at 00:02 / 08:02 / 16:02
     Guardian            daily 01:00 (new) and 01:30 (modified), then processing
     Episodes            hourly at :05
 forecaster:
-    Features + forecast daily 00:05
-    Retraining          weekly, Monday 02:00
+    Features + forecast hourly at :07 (after the candles), for the next 1, 4, 24 h:
+                        chances of an active period and of moderate / large moves,
+                        volatility and its 80 % range;
+                        models refit on the first run of each day
+    Retraining          weekly, Monday 02:00 (re-selects variants and thresholds)
 
 Each process touches a heartbeat file after every job; the compose
 healthcheck fails if it is older than 20 minutes.
@@ -30,7 +34,7 @@ from apscheduler.triggers.cron import CronTrigger
 
 from crypto_rag.config import get_settings, setup_logging
 from crypto_rag.db.session import get_engine
-from crypto_rag.ingestion import binance, coindesk_rss, guardian
+from crypto_rag.ingestion import binance, binance_minutes, coindesk_rss, guardian
 from crypto_rag.ingestion.http import PoliteClient
 from crypto_rag.processing.pipeline import run as run_pipeline
 from crypto_rag.tools.episodes import build_episodes
@@ -62,6 +66,11 @@ def job_candles() -> None:
             start = (last + binance.HOUR) if last else get_settings().start_date
             n = binance.upsert_candles(engine, binance.fetch_api_klines(client, symbol, start, now))
             logger.info("%s: +%d candles", symbol, n)
+
+
+def job_minutes() -> None:
+    with PoliteClient(min_interval=0.25) as client:
+        binance_minutes.update(get_engine(), client)
 
 
 def job_funding() -> None:
@@ -96,37 +105,30 @@ def job_episodes() -> None:
         build_episodes(get_engine(), symbol)
 
 
-def job_daily_forecast() -> None:
+def job_hourly_forecast() -> None:
     from crypto_rag.forecasting import features
+    from crypto_rag.forecasting.train import hourly_forecast
 
-    features.build(get_engine())
-    try:
-        from crypto_rag.forecasting.train import daily_forecast
-    except ImportError:
-        logger.warning(
-            "forecasting models not implemented yet; features built, no forecast written"
-        )
-        return
-    daily_forecast(get_engine())
+    # The last 48 hours: new feature rows, and targets of the longest horizon that are now known.
+    features.build(get_engine(), since=datetime.now(UTC) - timedelta(hours=48))
+    hourly_forecast(get_engine())
 
 
 def job_retrain() -> None:
-    try:
-        from crypto_rag.forecasting.train import retrain
-    except ImportError:
-        logger.warning("forecasting models not implemented yet; skipping retrain")
-        return
+    from crypto_rag.forecasting.train import retrain
+
     retrain(get_engine())
 
 
 JOBS: dict[str, Callable[[], None]] = {
     "rss": job_rss,
     "candles": job_candles,
+    "minutes": job_minutes,
     "funding": job_funding,
     "guardian_update": lambda: _guardian("update"),
     "guardian_modified": lambda: _guardian("modified"),
     "episodes": job_episodes,
-    "daily_forecast": job_daily_forecast,
+    "hourly_forecast": job_hourly_forecast,
     "retrain": job_retrain,
 }
 
@@ -134,18 +136,19 @@ SCHEDULES: dict[str, list[tuple[str, CronTrigger]]] = {
     "collector": [
         ("rss", CronTrigger(minute="*/15", timezone=UTC)),
         ("candles", CronTrigger(minute=1, timezone=UTC)),
+        ("minutes", CronTrigger(minute=2, timezone=UTC)),
         ("funding", CronTrigger(hour="0,8,16", minute=2, timezone=UTC)),
         ("guardian_update", CronTrigger(hour=1, minute=0, timezone=UTC)),
         ("guardian_modified", CronTrigger(hour=1, minute=30, timezone=UTC)),
         ("episodes", CronTrigger(minute=5, timezone=UTC)),
     ],
     "forecaster": [
-        ("daily_forecast", CronTrigger(hour=0, minute=5, timezone=UTC)),
+        ("hourly_forecast", CronTrigger(minute=7, timezone=UTC)),
         ("retrain", CronTrigger(day_of_week="mon", hour=2, timezone=UTC)),
     ],
 }
 # Jobs that also run once at start-up, so a fresh container catches up immediately.
-ON_START = {"collector": ["candles", "funding", "rss", "episodes"], "forecaster": []}
+ON_START = {"collector": ["candles", "minutes", "funding", "rss", "episodes"], "forecaster": []}
 
 
 def _heartbeat(event: JobExecutionEvent) -> None:

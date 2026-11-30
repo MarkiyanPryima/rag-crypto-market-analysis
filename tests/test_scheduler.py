@@ -8,8 +8,12 @@ def test_every_scheduled_job_exists_and_cadence_matches_plan():
     triggers = {j: str(t) for j, t in jobs.SCHEDULES["collector"]}
     assert "minute='*/15'" in triggers["rss"]
     assert "hour='0,8,16'" in triggers["funding"]
+    assert "minute='2'" in triggers["minutes"] and "minute='1'" in triggers["candles"]
     forecaster = {j: str(t) for j, t in jobs.SCHEDULES["forecaster"]}
-    assert "hour='0', minute='5'" in forecaster["daily_forecast"]
+    assert (
+        "minute='7'" in forecaster["hourly_forecast"]
+        and "hour=" not in forecaster["hourly_forecast"]
+    )
     assert "day_of_week='mon'" in forecaster["retrain"]
 
 

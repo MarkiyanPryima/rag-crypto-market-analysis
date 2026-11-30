@@ -14,7 +14,7 @@ def _results():
         metric(ids, "price_end", 84416.47, "USDT", 2, "Price at the end"),
         metric(ids, "sharpest_hour_pct", -2.05, "%", 2, "Largest hourly move", ts=MOVE.isoformat()),
     ]
-    fc = [metric(ids, "buy_signal", 41.2, "%", 1, "Probability of rise", prefix="f")]
+    fc = [metric(ids, "move_large", 41.2, "%", 1, "Probability of a large move", prefix="f")]
     news = [
         {"id": "c_1", "title": "SEC delays ETF decision", "published_at": "2025-09-10T01:30:00+00:00",
          "text": "The SEC delayed its decision on 3 spot ETF applications."},

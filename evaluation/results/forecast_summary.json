@@ -1,56 +1,198 @@
 {
   "BTCUSDT": {
-    "selection": {
-      "clf_variant": "price",
-      "reg_variant": "price+news",
-      "threshold": 0.47,
-      "tune": {
-        "price": {
-          "auc": 0.5184884559884559,
-          "brier": 0.2839518078028799,
-          "base_rate": 0.45901639344262296,
-          "mae_pct": 0.7110195572009748,
-          "qlike": 0.3556422902997569
+    "1h": {
+      "selection": {
+        "variants": {
+          "active": "price+news",
+          "move_moderate": "price+news",
+          "move_large": "price+news",
+          "volatility": "price+news"
         },
-        "price+news": {
-          "auc": 0.5012325637325639,
-          "brier": 0.29935907272602025,
-          "base_rate": 0.45901639344262296,
-          "mae_pct": 0.7121487084338642,
-          "qlike": 0.3530181275764678
+        "tune": {
+          "price+news": {
+            "active": 0.8763995754869832,
+            "move_moderate": 0.7486999663956756,
+            "move_large": 0.7727935900282803,
+            "volatility_qlike": 6.18990073742522
+          }
         }
+      },
+      "move_levels_pct": [
+        0.5,
+        1.0
+      ],
+      "windows": {
+        "2024": [
+          "2024-01-01 00:00:00+00:00",
+          "2025-01-31 23:00:00+00:00"
+        ],
+        "2026": [
+          "2026-02-08 00:00:00+00:00",
+          "2026-04-30 23:00:00+00:00"
+        ]
       }
     },
-    "test": [
-      "2025-01-01",
-      "2026-11-08"
-    ]
+    "4h": {
+      "selection": {
+        "variants": {
+          "active": "price+news",
+          "move_moderate": "price+news",
+          "move_large": "price+news",
+          "volatility": "price+news"
+        },
+        "tune": {
+          "price+news": {
+            "active": 0.8674326826598702,
+            "move_moderate": 0.7197429237389421,
+            "move_large": 0.7296409760906432,
+            "volatility_qlike": 1.3364471777861198
+          }
+        }
+      },
+      "move_levels_pct": [
+        1.0,
+        2.0
+      ],
+      "windows": {
+        "2024": [
+          "2024-01-01 00:00:00+00:00",
+          "2025-01-31 23:00:00+00:00"
+        ],
+        "2026": [
+          "2026-02-08 00:00:00+00:00",
+          "2026-04-30 23:00:00+00:00"
+        ]
+      }
+    },
+    "24h": {
+      "selection": {
+        "variants": {
+          "active": "price+news",
+          "move_moderate": "price+news",
+          "move_large": "price+news",
+          "volatility": "price+news"
+        },
+        "tune": {
+          "price+news": {
+            "active": 0.8195508080839862,
+            "move_moderate": 0.6653388192302778,
+            "move_large": 0.6434131236451053,
+            "volatility_qlike": 0.5338543043720297
+          }
+        }
+      },
+      "move_levels_pct": [
+        2.0,
+        5.0
+      ],
+      "windows": {
+        "2024": [
+          "2024-01-01 00:00:00+00:00",
+          "2025-01-31 23:00:00+00:00"
+        ],
+        "2026": [
+          "2026-02-08 00:00:00+00:00",
+          "2026-04-30 23:00:00+00:00"
+        ]
+      }
+    }
   },
   "ETHUSDT": {
-    "selection": {
-      "clf_variant": "price",
-      "reg_variant": "price+news",
-      "threshold": 0.66,
-      "tune": {
-        "price": {
-          "auc": 0.47663321979809137,
-          "brier": 0.28073483403000166,
-          "base_rate": 0.4180327868852459,
-          "mae_pct": 0.9183511218393425,
-          "qlike": 0.3829736887574119
+    "1h": {
+      "selection": {
+        "variants": {
+          "active": "price+news",
+          "move_moderate": "price+news",
+          "move_large": "price+news",
+          "volatility": "price+news"
         },
-        "price+news": {
-          "auc": 0.46089171192733736,
-          "brier": 0.28452888758904793,
-          "base_rate": 0.4180327868852459,
-          "mae_pct": 0.9116951335216937,
-          "qlike": 0.38128410241359906
+        "tune": {
+          "price+news": {
+            "active": 0.8599075351738911,
+            "move_moderate": 0.7413421705911195,
+            "move_large": 0.7422194705585343,
+            "volatility_qlike": 5.765901051746455
+          }
         }
+      },
+      "move_levels_pct": [
+        0.5,
+        1.0
+      ],
+      "windows": {
+        "2024": [
+          "2024-01-01 00:00:00+00:00",
+          "2025-01-31 23:00:00+00:00"
+        ],
+        "2026": [
+          "2026-02-08 00:00:00+00:00",
+          "2026-04-30 23:00:00+00:00"
+        ]
       }
     },
-    "test": [
-      "2025-01-01",
-      "2026-11-08"
-    ]
+    "4h": {
+      "selection": {
+        "variants": {
+          "active": "price+news",
+          "move_moderate": "price+news",
+          "move_large": "price+news",
+          "volatility": "price+news"
+        },
+        "tune": {
+          "price+news": {
+            "active": 0.8402795127588302,
+            "move_moderate": 0.7093708614627854,
+            "move_large": 0.7214946654373025,
+            "volatility_qlike": 1.269280812411015
+          }
+        }
+      },
+      "move_levels_pct": [
+        1.0,
+        2.0
+      ],
+      "windows": {
+        "2024": [
+          "2024-01-01 00:00:00+00:00",
+          "2025-01-31 23:00:00+00:00"
+        ],
+        "2026": [
+          "2026-02-08 00:00:00+00:00",
+          "2026-04-30 23:00:00+00:00"
+        ]
+      }
+    },
+    "24h": {
+      "selection": {
+        "variants": {
+          "active": "price+news",
+          "move_moderate": "price+news",
+          "move_large": "price+news",
+          "volatility": "price+news"
+        },
+        "tune": {
+          "price+news": {
+            "active": 0.7998376528971494,
+            "move_moderate": 0.6275337861591888,
+            "move_large": 0.626666238755444,
+            "volatility_qlike": 0.4956525397723366
+          }
+        }
+      },
+      "move_levels_pct": [
+        2.0,
+        5.0
+      ],
+      "windows": {
+        "2024": [
+          "2024-01-01 00:00:00+00:00",
+          "2025-01-31 23:00:00+00:00"
+        ],
+        "2026": [
+          "2026-02-08 00:00:00+00:00",
+          "2026-04-30 23:00:00+00:00"
+        ]
+      }
+    }
   }
 }
