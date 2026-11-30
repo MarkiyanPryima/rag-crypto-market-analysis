@@ -1,5 +1,6 @@
 {
-  "questions": 41,
+  "annotator": "author",
+  "questions": 40,
   "annotated_questions": 0,
   "questions_with_relevant": 0,
   "judge_validation": null,
@@ -10,18 +11,18 @@
       {
         "purpose": "embed_query",
         "model": "text-embedding-3-large",
-        "calls": 217,
-        "input_tokens": 4232,
+        "calls": 220,
+        "input_tokens": 4253,
         "output_tokens": 0,
-        "cost_usd": 0.0005501600000000002
+        "cost_usd": 0.0005528900000000002
       },
       {
         "purpose": "generate",
         "model": "gpt-5.6-terra",
-        "calls": 479,
-        "input_tokens": 1719599,
-        "output_tokens": 139749,
-        "cost_usd": 5.116186000000001
+        "calls": 494,
+        "input_tokens": 1830321,
+        "output_tokens": 146655,
+        "cost_usd": 5.420502000000001
       },
       {
         "purpose": "judge",
@@ -34,12 +35,12 @@
       {
         "purpose": "router",
         "model": "gpt-5.6-luna",
-        "calls": 164,
-        "input_tokens": 53065,
-        "output_tokens": 10994,
-        "cost_usd": 0.023805800000000002
+        "calls": 167,
+        "input_tokens": 54040,
+        "output_tokens": 11149,
+        "cost_usd": 0.0241868
       }
     ],
-    "total_usd": 7.2765
+    "total_usd": 7.5812
   }
 }
