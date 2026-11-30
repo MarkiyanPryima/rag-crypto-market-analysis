@@ -31,7 +31,9 @@ from crypto_rag.config import get_settings, setup_logging
 from crypto_rag.db.models import ANNOTATION_TASKS, TONES, TOPICS
 from crypto_rag.db.session import get_engine
 from crypto_rag.evaluation.annotate import public
+from crypto_rag.forecasting.train import MOVE_LEVELS
 from crypto_rag.processing.assets import ASSET_SYMBOL
+from crypto_rag.tools.forecast import ASSET_PATTERN, SIMILAR_KINDS, _latest, similar_cases
 
 logger = logging.getLogger(__name__)
 
@@ -120,6 +122,7 @@ class MetricOut(BaseModel):
     display: str
     unit: str
     description: str
+    horizon_h: int | None = None
 
 
 class AskResponse(BaseModel):
@@ -173,9 +176,32 @@ def _metrics(state: dict[str, Any]) -> list[MetricOut]:
 
     cited = list(dict.fromkeys(re.findall(r"\[((?:m|f)\d+)\]", state.get("answer") or "")))
     pool = collect_metrics(state.get("tool_results", {}))
+    horizon = lambda m: (m.get("extra") or {}).get("horizon_h")  # noqa: E731
+    # The forecast cards show the main numbers of the horizon the answer talks about,
+    # whether or not the text repeats them.
+    hs = [horizon(pool[i]) for i in cited if i.startswith("f") and i in pool and horizon(pool[i])]
+    if hs:
+        h = max(set(hs), key=hs.count)
+        cards = [
+            i
+            for i, m in pool.items()
+            if i.startswith("f") and horizon(m) == h and m["name"] in FORECAST_CARDS
+        ]
+        cited += [i for i in cards if i not in cited]
     return [
-        MetricOut(**{k: pool[i][k] for k in MetricOut.model_fields}) for i in cited if i in pool
+        MetricOut(
+            **{k: pool[i][k] for k in MetricOut.model_fields if k in pool[i]},
+            horizon_h=horizon(pool[i]),
+        )
+        for i in cited
+        if i in pool
     ]
+
+
+FORECAST_CARDS = {
+    "active", "move_moderate", "move_moderate_level", "move_large", "move_large_level", "move_large_usual", "volatility",
+    "range_80", "range_80_low", "range_80_high", "similar_n", "similar_up_share", "similar_down_share",
+}  # fmt: skip
 
 
 # --- Endpoints ---------------------------------------------------------------
@@ -294,10 +320,10 @@ def stats(engine: EngineDep) -> dict[str, Any]:
         )).mappings().one()  # fmt: skip
         topics = conn.execute(text(TOPIC_REACTION_SQL)).mappings().all()
         forecasts = conn.execute(text(
-            "SELECT symbol, kind, count(*) AS n, max(date) AS latest_date, "
-            "(array_agg(value ORDER BY date DESC))[1] AS latest_value, "
-            "(array_agg(model_version ORDER BY date DESC))[1] AS model_version "
-            "FROM forecasts GROUP BY symbol, kind ORDER BY symbol, kind"
+            "SELECT symbol, horizon_h, kind, count(*) AS n, max(ts) AS latest_ts, "
+            "(array_agg(value ORDER BY ts DESC))[1] AS latest_value, "
+            "(array_agg(model_version ORDER BY ts DESC))[1] AS model_version "
+            "FROM forecasts GROUP BY symbol, horizon_h, kind ORDER BY symbol, horizon_h, kind"
         )).mappings().all()  # fmt: skip
         cost = conn.execute(text(
             "SELECT purpose, model, count(*) AS calls, sum(input_tokens) AS input_tokens, "
@@ -364,6 +390,59 @@ def news(
             {"f": start, "t": end, "asset": asset, "n": limit},
         ).mappings().all()  # fmt: skip
     return [dict(r) for r in rows]
+
+
+@app.get("/similar-cases")
+def similar_case_list(
+    engine: EngineDep, asset: Asset, horizon_h: int = 4, as_of: datetime | None = None
+) -> dict[str, Any]:
+    """All past cases behind the "similar cases" card: the same computation as get_forecast
+    for the latest forecast with ts <= as_of, with prices and headlines (links) for each case."""
+    as_of = as_of or datetime.now(UTC)
+    symbol = ASSET_SYMBOL[asset]
+    with engine.connect() as conn:
+        latest = _latest(conn, symbol, horizon_h, as_of)
+    if not latest:
+        raise HTTPException(404, "no forecast for this asset and horizon before as_of")
+    now = {k: latest[k].value for k in SIMILAR_KINDS if k in latest}
+    sim = similar_cases(engine, symbol, horizon_h, latest["ts"], as_of, now)
+    if sim is None:
+        return {"ts": latest["ts"], "horizon_h": horizon_h, "n": 0, "cases": []}
+    stamps = [c["ts"].to_pydatetime() for c in sim["cases"]]
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT u.t, s.close::float8 AS start, e.close::float8 AS end_, h.items "
+                "FROM unnest(CAST(:ts AS timestamptz[])) AS u(t) "
+                "LEFT JOIN candles s ON s.symbol = :s AND s.ts = u.t - interval '1 hour' "
+                "LEFT JOIN candles e ON e.symbol = :s AND e.ts = u.t + make_interval(hours => :h - 1) "
+                "LEFT JOIN LATERAL (SELECT json_agg(json_build_object('title', a.title, 'url', a.url, "
+                "  'source', a.source, 'published_at', a.published_at) ORDER BY a.published_at DESC) AS items "
+                "  FROM (SELECT * FROM articles WHERE published_at >= u.t - make_interval(hours => :h) "
+                "        AND published_at < u.t AND NOT is_liveblog AND title ~* :pat "
+                "        ORDER BY published_at DESC LIMIT 3) a) h ON true"
+            ),
+            {"ts": stamps, "s": symbol, "h": horizon_h, "pat": ASSET_PATTERN[asset]},
+        ).mappings().all()  # fmt: skip
+    extra = {r["t"]: r for r in rows}
+    cases = []
+    for c in sim["cases"]:
+        r = extra.get(c["ts"].to_pydatetime(), {})
+        cases.append(
+            {**c, "start": r.get("start"), "end": r.get("end_"), "headlines": r.get("items") or []}
+        )
+    return {
+        "ts": latest["ts"],
+        "horizon_h": horizon_h,
+        "n": sim["n"],
+        "up_share": sim["up_share"],
+        "down_share": sim["down_share"],
+        "overall_up_share": sim["overall_up_share"],
+        "p_value": sim["p_value"],
+        "majority": sim["majority"],
+        "move_levels_pct": list(MOVE_LEVELS[horizon_h]),
+        "cases": cases,
+    }
 
 
 # --- Manual annotation (stage 17) ---------------------------------------------

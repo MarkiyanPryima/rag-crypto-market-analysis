@@ -92,8 +92,13 @@ class find_similar_episodes_tool(BaseModel):
 
 
 class get_forecast_tool(BaseModel):
-    """Latest model forecast: probability of a 7-day rise and next-day volatility."""
+    """Forecasts of price movement for the next 1, 4 and 24 hours (chance of an active period
+    and of moderate / large moves in either direction, volatility, 80% price range) and what
+    happened after similar past forecasts. The direction of the move is not forecast."""
 
+    hours: Literal[1, 4, 24] = Field(
+        default=4, description="Horizon for the similar past cases and their examples"
+    )
     asset: AssetArg = None
 
 
@@ -218,7 +223,10 @@ class ToolExecutor:
         elif name == "find_similar_episodes":
             result = find_similar_episodes(self.engine, symbol, self.as_of, args.k, self.ids)
         else:
-            result = [m.to_dict() for m in get_forecast(self.engine, symbol, self.as_of, self.ids)]
+            result = [
+                m.to_dict()
+                for m in get_forecast(self.engine, symbol, self.as_of, self.ids, args.hours)
+            ]
         note.update({"asset": asset, "as_of_used": self.as_of.isoformat()})
         return result, note
 
@@ -253,15 +261,15 @@ def _trace(state: AgentState, event: str, **data: Any) -> list[dict[str, Any]]:
 REFUSALS = {
     ("uk", True): (
         "Я можу пояснювати рухи ціни BTC та ETH, показувати схожі епізоди з історії "
-        "та денні прогнози волатильності й імовірності зростання. Це запитання виходить "
-        "за ці межі. Спробуйте, наприклад: «Чому BTC впав за останню добу?» або "
-        "«Який прогноз волатильності ETH на завтра?»"
+        "та прогнози того, наскільки сильно рухатиметься ціна в найближчі години й добу. "
+        "Це запитання виходить за ці межі. Спробуйте, наприклад: «Чому BTC впав за "
+        "останню добу?» або «Який прогноз волатильності ETH на найближчі 4 години?»"
     ),
     ("en", True): (
         "I can explain BTC and ETH price moves, show similar episodes from history, and give "
-        "daily forecasts of volatility and the chance of a rise. This question is outside that "
-        'scope. Try, for example: "Why did BTC fall over the last 24 hours?" or '
-        '"What is the volatility forecast for ETH tomorrow?"'
+        "forecasts of how strongly the price will move over the next hours and day. This "
+        'question is outside that scope. Try, for example: "Why did BTC fall over the last '
+        '24 hours?" or "What is the volatility forecast for ETH for the next 4 hours?"'
     ),
     ("uk", False): (
         "Не вдалося сформувати відповідь, що проходить автоматичну перевірку фактів, "

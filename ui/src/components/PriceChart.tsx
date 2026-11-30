@@ -7,6 +7,10 @@ interface Props {
   news: NewsItem[]
   cited: Source[]
   asOf: string
+  /** A past episode: a line at its start, the last line marks its end instead of the query. */
+  start?: string
+  endLabel?: string
+  height?: number
 }
 
 const HOUR = 3_600_000
@@ -37,7 +41,7 @@ function ChartTip({ active, label, payload, newsByHour }: TipProps) {
 }
 
 /** Hourly close as an area, with markers for cited sources, other news and the query moment. */
-export function PriceChart({ candles, news, cited, asOf }: Props) {
+export function PriceChart({ candles, news, cited, asOf, start, endLabel = 'запит', height = 280 }: Props) {
   if (!candles.length) return <div className="empty">Немає цін для цього вікна.</div>
   // A candle's close is known at ts + 1 h, so the point sits at its close time.
   const data = candles.map((c) => ({ t: new Date(c.ts).getTime() + HOUR, close: c.close }))
@@ -61,7 +65,7 @@ export function PriceChart({ candles, news, cited, asOf }: Props) {
   const ticks = Array.from({ length: Math.round((yMax - yMin) / step) + 1 }, (_, i) => yMin + i * step)
   return (
     <div className="chart-wrap">
-      <ResponsiveContainer width="100%" height={280}>
+      <ResponsiveContainer width="100%" height={height}>
         <AreaChart data={data} margin={{ top: 18, right: 12, bottom: 0, left: 0 }}>
           <defs>
             <linearGradient id="priceFill" x1="0" y1="0" x2="0" y2="1">
@@ -84,17 +88,25 @@ export function PriceChart({ candles, news, cited, asOf }: Props) {
               <ReferenceLine key={s.id} x={hour(s.published_at)} stroke="var(--s2)" strokeWidth={2}
                              label={{ value: String(cited.indexOf(s) + 1), position: 'top', fill: 'var(--s2)', fontSize: 11, fontWeight: 700 }} />
             ))}
+          {start && (
+            <ReferenceLine x={new Date(start).getTime()} stroke="var(--s2)" strokeWidth={1.5}
+                           label={{ value: 'початок', position: 'insideTopLeft', fill: 'var(--s2)', fontSize: 11 }} />
+          )}
           <ReferenceLine x={last} stroke="var(--text)" strokeWidth={1.5}
-                         label={{ value: 'запит', position: 'insideTopRight', fill: 'var(--text-2)', fontSize: 11 }} />
+                         label={{ value: endLabel, position: 'insideTopRight', fill: 'var(--text-2)', fontSize: 11 }} />
           <Area type="monotone" dataKey="close" stroke="var(--s1)" strokeWidth={2} fill="url(#priceFill)" dot={false}
                 activeDot={{ r: 4, stroke: 'var(--surface)', strokeWidth: 2 }} isAnimationActive={false} />
         </AreaChart>
       </ResponsiveContainer>
       <div className="legend">
         <span><i className="sw" style={{ background: 'var(--s1)' }} />Ціна закриття</span>
-        <span><i className="sw" style={{ background: 'var(--s2)' }} />Процитовані джерела</span>
-        <span><i className="sw dash" />Інші новини</span>
-        <span><i className="sw" style={{ background: 'var(--text)' }} />Момент запиту</span>
+        {start ? (
+          <span><i className="sw" style={{ background: 'var(--s2)' }} />Початок випадку</span>
+        ) : (
+          <span><i className="sw" style={{ background: 'var(--s2)' }} />Процитовані джерела</span>
+        )}
+        <span><i className="sw dash" />{start ? 'Новини' : 'Інші новини'}</span>
+        <span><i className="sw" style={{ background: 'var(--text)' }} />{start ? 'Кінець випадку' : 'Момент запиту'}</span>
       </div>
     </div>
   )

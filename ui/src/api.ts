@@ -18,6 +18,7 @@ export interface Metric {
   display: string
   unit: string
   description: string
+  horizon_h?: number | null
 }
 
 export interface VerificationError {
@@ -100,9 +101,10 @@ export interface Stats {
   }>
   forecasts: Array<{
     symbol: string
+    horizon_h: number
     kind: string
     n: number
-    latest_date: string
+    latest_ts: string
     latest_value: number
     model_version: string
   }>
@@ -166,6 +168,31 @@ export interface ClaimsPayload {
 
 export type LabelsPayload = Omit<ArticleRef, 'id' | 'channel'>
 
+export interface SimilarCase {
+  ts: string
+  return_pct: number
+  active: number
+  move_moderate: number
+  move_large: number
+  distance: number
+  start: number | null
+  end: number | null
+  headlines: Array<{ title: string; url: string; source: string; published_at: string }>
+}
+
+export interface SimilarCases {
+  ts: string
+  horizon_h: number
+  n: number
+  up_share?: number
+  down_share?: number
+  overall_up_share?: number
+  p_value?: number
+  majority?: 'rise' | 'fall' | null
+  move_levels_pct?: [number, number]
+  cases: SimilarCase[]
+}
+
 export class ApiError extends Error {
   status: number
   constructor(status: number, message: string) {
@@ -216,8 +243,10 @@ export const api = {
   health: () => request<Health>('/health'),
   prices: (asset: Asset, start: string, asOf: string) =>
     request<Candle[]>(`/prices?${qs({ asset, start, as_of: asOf })}`),
-  news: (start: string, asOf: string, asset?: Asset) =>
-    request<NewsItem[]>(`/news?${qs({ start, as_of: asOf, asset, limit: '100' })}`),
+  news: (start: string, asOf: string, asset?: Asset, limit = 100) =>
+    request<NewsItem[]>(`/news?${qs({ start, as_of: asOf, asset, limit: String(limit) })}`),
+  similarCases: (asset: Asset, horizonH: number, asOf: string) =>
+    request<SimilarCases>(`/similar-cases?${qs({ asset, horizon_h: String(horizonH), as_of: asOf })}`),
   annotationProgress: () => request<Record<string, { total: number; done: number }>>('/annotations'),
   annotations: <P, L>(task: AnnotationTask) => request<AnnotationItem<P, L>[]>(`/annotations/${task}`),
   saveAnnotation: (task: AnnotationTask, itemId: string, label: Record<string, unknown>) =>

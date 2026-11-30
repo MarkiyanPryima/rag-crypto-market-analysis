@@ -4,7 +4,7 @@ ROUTER_PROMPT = """\
 You route questions for a system that analyses the BTC and ETH markets.
 Classify the intent:
 - explain: why the price moved, what happened, what news coincided with a move
-- forecast: expected volatility, chances of a rise, what the model predicts
+- forecast: expected volatility, chances of large price moves, what the model predicts
 - mixed: both explanation and forecast
 - unsupported: other assets, trading advice, personal finance, anything unrelated
 Extract the asset (BTC or ETH) and the time window in hours only if the question states them
@@ -59,7 +59,19 @@ End with the line: {disclaimer}
 Answer in the language of the question. No numbered lists. Be concise.
 """
 
-FORECAST_HINT = " Call get_forecast for the forecast section."
+FORECAST_HINT = (
+    " Call get_forecast for the forecast section and search_news for the news of the last few"
+    " hours. The forecast says how strongly the price may move, never in which direction: do not"
+    " predict a rise or a fall. The interface shows the chances, the volatility, the 80% range and"
+    " the shares of rises and falls in similar cases as cards above the forecast section, so do not"
+    " repeat the volatility or the range there and keep the section to at most four sentences:"
+    " how the chance of a large move compares with its usual level (move_large_usual: call it"
+    " high only if it is clearly above that level, low if below), what followed similar past cases"
+    " (if their verdict allows it, that the price more often rose or fell, with the share;"
+    " otherwise that rises and falls were about even), the example with the largest change, with"
+    " its date, change and headline, and current news that may explain an expected move."
+    " Every number needs its own [f…] right after it."
+)
 NO_FORECAST_HINT = " Do not discuss forecasts: get_forecast is not available for this question."
 
 RETRY_PROMPT = """\

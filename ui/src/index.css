@@ -201,6 +201,28 @@ button { font: inherit; }
 .kpi .label { font-size: 12px; color: var(--muted); line-height: 1.35; margin-bottom: 6px; padding-right: 26px; font-weight: 550; }
 .kpi .unit { font-size: 12px; font-weight: 600; color: var(--muted); margin-left: 4px; align-self: flex-end; padding-bottom: 3px; }
 .kpi .ref { position: absolute; top: 10px; right: 12px; }
+.forecast-head { font-size: 12px; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 2px 0 8px; }
+.forecast-kpis .kpi { box-shadow: none; }
+.forecast-kpis .value { font-size: 20px; }
+.kpi .note { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+.kpi.clickable { cursor: pointer; transition: border-color .15s; }
+.kpi.clickable:hover, .kpi.clickable.active { border-color: #7a6ff0; }
+.similar-list { margin: 12px 0 14px; border: 1px solid var(--border); border-radius: 13px; overflow: hidden; }
+.similar-scroll { max-height: 520px; overflow: auto; }
+.similar-list tr.episode-row { cursor: pointer; }
+.similar-list tr.episode-row.open td { background: var(--surface-2); }
+.similar-list .caret { display: inline-block; width: 14px; color: var(--muted); }
+.similar-list tr.episode-chart td { background: var(--surface-2); padding: 6px 14px 12px; }
+.similar-scroll th { position: sticky; top: 0; z-index: 1; }
+.similar-list td.nowrap { white-space: nowrap; }
+.similar-list td.pos { color: var(--good); font-weight: 650; }
+.similar-list td.neg { color: var(--critical); font-weight: 650; }
+.similar-list td.similar-news { width: 42%; min-width: 220px; }
+.similar-list th { font-size: 10.5px; padding: 8px 10px; }
+.similar-list td { padding: 8px 10px; }
+.similar-news a { display: block; font-size: 12.5px; line-height: 1.35; margin-bottom: 4px; }
+.similar-news a:last-child { margin-bottom: 0; }
+.similar-news .muted { color: var(--muted); font-size: 12.5px; }
 .trend { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; }
 .trend.up { color: var(--good); background: var(--good-soft); }
 .trend.down { color: var(--critical); background: var(--critical-soft); }
@@ -329,3 +351,4 @@ td:first-child code { white-space: nowrap; word-break: normal; }
   .annot-cols { grid-template-columns: 1fr; }
   .annot-row { flex-direction: column; gap: 8px; }
 }
+.similar-situations { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--border); }

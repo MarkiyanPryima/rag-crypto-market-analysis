@@ -46,6 +46,21 @@ function Stat({ icon, value, label }: { icon: ReactNode; value: string; label: s
   )
 }
 
+type ForecastStat = Stats['forecasts'][number]
+
+/** One row per asset and horizon, the latest value of each forecast kind as a column. */
+function forecastRows(fs: ForecastStat[]) {
+  const rows = new Map<string, { symbol: string; horizon_h: number; latest_ts: string; kinds: Record<string, number> }>()
+  for (const f of fs) {
+    const key = `${f.symbol}-${f.horizon_h}`
+    const row = rows.get(key) ?? { symbol: f.symbol, horizon_h: f.horizon_h, latest_ts: f.latest_ts, kinds: {} }
+    row.kinds[f.kind] = f.latest_value
+    if (f.latest_ts > row.latest_ts) row.latest_ts = f.latest_ts
+    rows.set(key, row)
+  }
+  return [...rows.values()].sort((a, b) => a.symbol.localeCompare(b.symbol) || a.horizon_h - b.horizon_h)
+}
+
 export function StatsScreen() {
   const [stats, setStats] = useState<Stats | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -178,16 +193,22 @@ export function StatsScreen() {
         ) : (
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Актив</th><th>Тип</th><th className="r">Прогнозів</th><th>Останній</th><th className="r">Значення</th><th>Модель</th></tr></thead>
+              <thead><tr><th>Актив</th><th className="r">Горизонт</th><th className="r">Неспокійний період</th><th className="r">Помірний рух</th><th className="r">Великий рух</th><th className="r">Волатильність</th><th className="r">Діапазон 80 %</th><th>Останній прогноз</th></tr></thead>
               <tbody>
-                {stats.forecasts.map((f) => (
-                  <tr key={`${f.symbol}-${f.kind}`}>
-                    <td>{f.symbol}</td><td>{f.kind}</td><td className="r">{f.n}</td><td>{f.latest_date}</td>
-                    <td className="r">{num(f.latest_value, 4)}</td><td><code>{f.model_version}</code></td>
+                {forecastRows(stats.forecasts).map((r) => (
+                  <tr key={`${r.symbol}-${r.horizon_h}`}>
+                    <td>{r.symbol}</td><td className="r">{r.horizon_h} год</td>
+                    {['active', 'move_moderate', 'move_large', 'volatility', 'range_80'].map((k) => (
+                      <td key={k} className="r num">{r.kinds[k] === undefined ? '—' : `${k === 'volatility' || k === 'range_80' ? '±' : ''}${num(r.kinds[k] * 100, 1)} %`}</td>
+                    ))}
+                    <td className="num">{fmtTime(r.latest_ts)} UTC</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            <p className="small muted" style={{ marginBottom: 0 }}>
+              Імовірності на найближчий горизонт і очікуваний розмах руху ціни в будь-який бік; напрямок не прогнозується.
+            </p>
           </div>
         )}
       </section>
