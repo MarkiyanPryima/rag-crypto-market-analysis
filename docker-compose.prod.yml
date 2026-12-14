@@ -1,0 +1,36 @@
+# Server override (Oracle Cloud Always Free VM), used together with docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Only Caddy is reachable from outside (80/443): it gets a free HTTPS certificate for
+# APP_DOMAIN and asks for a login (BASIC_AUTH_USER / BASIC_AUTH_HASH), so strangers cannot
+# spend the OpenAI balance. The database and the API keep no published ports.
+
+services:
+  db:
+    ports: !reset []
+
+  api:
+    ports: !reset []
+
+  ui:
+    ports: !reset []
+
+  caddy:
+    image: caddy:2.10.2-alpine
+    container_name: crypto_rag_v2_caddy
+    env_file: .env
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      ui:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

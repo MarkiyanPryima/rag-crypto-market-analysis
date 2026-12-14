@@ -1,0 +1,17 @@
+# HTTPS (Let's Encrypt, automatic) and a login in front of the whole app.
+# APP_DOMAIN, BASIC_AUTH_USER and BASIC_AUTH_HASH come from .env; the hash is made with
+#   docker run --rm caddy:2.10.2-alpine caddy hash-password --plaintext '<password>'
+{$APP_DOMAIN} {
+	encode gzip
+
+	basic_auth {
+		{$BASIC_AUTH_USER} {$BASIC_AUTH_HASH}
+	}
+
+	# Answers take up to a few minutes (several model rounds and a retry).
+	reverse_proxy ui:80 {
+		transport http {
+			read_timeout 200s
+		}
+	}
+}
