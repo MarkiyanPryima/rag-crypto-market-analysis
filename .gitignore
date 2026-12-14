@@ -45,3 +45,6 @@ data/
 
 # Data artefacts
 *.parquet
+
+# Database dumps for moving the app to a server
+deploy/*.dump
